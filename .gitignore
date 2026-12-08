@@ -5,3 +5,6 @@ tax-invoice/*.csv
 세금계산서_일괄발급_*
 *.heapsnapshot
 node_modules/
+
+# 실제 입주사 등록용 파일(사업자정보 포함) — 절대 커밋 금지
+tax-invoice/private/
