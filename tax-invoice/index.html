@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공유오피스 세금계산서 도우미</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1c2330;--sub:#6b7485;--line:#e2e6ee;--pri:#2457d6;--pri-d:#1b44a8;--ok:#1a7f4b;--warn:#b26a00;--err:#c0262d;--errbg:#fdecee;--warnbg:#fff4e0;--okbg:#e8f6ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+header{background:var(--ink);color:#fff;padding:14px 20px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:18px}
+header span{color:#aeb7c9;font-size:12px}
+nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 12px;overflow-x:auto}
+nav button{border:0;background:none;padding:12px 14px;font:inherit;color:var(--sub);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav button.on{color:var(--pri);border-color:var(--pri);font-weight:700}
+main{max-width:1180px;margin:0 auto;padding:16px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:15px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.grid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--sub)}
+.grid label.wide{grid-column:1/-1}
+input,select,textarea{font:inherit;color:var(--ink);padding:7px 9px;border:1px solid #c9d0dc;border-radius:6px;background:#fff;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid #bcd0ff;border-color:var(--pri)}
+textarea{width:100%;min-height:110px;resize:vertical}
+button.b{font:inherit;border:1px solid #c9d0dc;background:#fff;color:var(--ink);padding:7px 12px;border-radius:6px;cursor:pointer}
+button.b:hover{background:#f0f3f9}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}
+button.pri:hover{background:var(--pri-d)}
+button.danger{color:var(--err);border-color:#e7b5b8}
+button.sm{padding:3px 8px;font-size:12px}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f0f3f9;font-size:12px;color:var(--sub);white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.err td{background:#fff8f8}
+tr.off td{color:#9aa3b5}
+.sub{color:var(--sub);font-size:12px}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;margin:1px 2px 1px 0}
+.tag.err{background:var(--errbg);color:var(--err)}
+.tag.warn{background:var(--warnbg);color:var(--warn)}
+.tag.ok{background:var(--okbg);color:var(--ok)}
+.banner{padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13px}
+.banner.err{background:var(--errbg);color:var(--err)}
+.banner.warn{background:var(--warnbg);color:var(--warn)}
+.banner.ok{background:var(--okbg);color:var(--ok)}
+.banner.info{background:#eaf0ff;color:#1b3f9c}
+.lrow{display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:6px;align-items:center;margin-bottom:6px}
+.lrow .chk{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--sub);white-space:nowrap}
+dialog{border:0;border-radius:12px;padding:0;width:min(760px,96vw);box-shadow:0 12px 40px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,28,45,.45)}
+dialog .hd{padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700}
+dialog .bd{padding:16px 18px;max-height:70vh;overflow:auto}
+dialog .ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.detail td{background:#fafbfd;font-size:12px}
+.detail dl{display:grid;grid-template-columns:150px 1fr;gap:2px 10px;margin:0}
+.detail dt{color:var(--sub)}.detail dd{margin:0}
+.total td{font-weight:700;background:#f7f9fd}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
+#toast.on{opacity:1}
+ol.steps{margin:6px 0 0;padding-left:20px}ol.steps li{margin:3px 0}
+.hint{font-size:12px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <h1>공유오피스 세금계산서 도우미</h1>
+  <span>입주사 정보 관리 → 월별 금액 자동 계산 → 홈택스 일괄발급용 엑셀 생성 · 마지막 인증서 서명만 직접</span>
+</header>
+<nav id="tabs">
+  <button data-tab="bill" class="on">① 이번 달 발행</button>
+  <button data-tab="tenants">② 입주사</button>
+  <button data-tab="supplier">③ 내 사업자 정보</button>
+  <button data-tab="backup">④ 백업·복원</button>
+</nav>
+<main>
+  <div id="storageWarn"></div>
+
+  <!-- ① 발행 -->
+  <section id="tab-bill" class="on">
+    <div id="billBanners"></div>
+    <div class="card">
+      <div class="row">
+        <label>발행 월<input type="month" id="billMonth"></label>
+        <label>작성일자<input type="date" id="billDate"></label>
+        <label>&nbsp;<span><button class="b sm" data-d="first">1일</button> <button class="b sm" data-d="last">말일</button> <button class="b sm" data-d="today">오늘</button></span></label>
+        <label>영수/청구<select id="billKind"><option value="02">청구</option><option value="01">영수</option></select></label>
+        <span style="flex:1"></span>
+        <button class="b pri" id="btnXlsx">홈택스 업로드용 엑셀 받기</button>
+        <button class="b" id="btnCsv">CSV</button>
+      </div>
+      <div class="hint" style="margin-top:8px">작성일자는 공급한 달 안의 날짜여야 하며, 오늘보다 미래일 수 없습니다. 발행 기한은 작성일자 달의 다음 달 10일까지입니다.</div>
+    </div>
+    <div class="card scroll" style="padding:0">
+      <table id="billTable">
+        <thead><tr>
+          <th><input type="checkbox" id="chkAll"></th><th>입주사</th><th>청구 항목</th>
+          <th class="num">공급가액</th><th class="num">세액</th><th class="num">합계</th><th>점검</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-bottom:14px">
+      <button class="b" id="btnMarkIssued">선택 항목을 '발행 완료'로 기록</button>
+      <button class="b" id="btnUnmark">선택 항목 기록 해제</button>
+      <span class="hint">홈택스에서 실제로 발급을 마친 뒤에 눌러 두면, 다음에 중복 발행을 막아줍니다.</span>
+    </div>
+    <div class="card">
+      <h2>홈택스에서 마무리하는 순서</h2>
+      <ol class="steps">
+        <li>위에서 받은 엑셀 파일을 준비합니다.</li>
+        <li>홈택스 로그인 → <b>전자(세금)계산서·현금영수증·신용카드 → 일괄/공동매입분 발급 → 전자(세금)계산서 일괄발급</b></li>
+        <li>파일 올리기 → 내용 확인(오류가 있으면 홈택스가 줄 단위로 알려줍니다).</li>
+        <li><b>발급하기 → 공동인증서(또는 보안카드/간편인증)로 서명</b> ← 이 단계만 직접 하시면 됩니다.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ② 입주사 -->
+  <section id="tab-tenants">
+    <div class="card">
+      <h2>사업자등록증으로 입주사 등록</h2>
+      <textarea id="pasteBox" placeholder="사업자등록증의 글자(PDF에서 복사한 텍스트)를 붙여넣으세요.&#10;예) 등록번호 : 123-45-67890 / 상호 : (주)가나다 / 성명 : 홍길동 / 사업장 소재지 : … / 업태 … 종목 …&#10;&#10;또는 Claude가 사진을 읽어 만들어 준 JSON을 붙여넣어도 됩니다."></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="b pri" id="btnParse">읽어서 입력창에 채우기</button>
+        <button class="b" id="btnNewTenant">직접 입력</button>
+        <span class="hint">사진·스캔 파일은 Claude에게 보내면 읽어서 JSON으로 만들어 줍니다. 여기에 붙여넣으면 한 번에 등록됩니다.</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px"><h2 style="margin:0">입주사 목록 <span class="sub" id="tenantCount"></span></h2><span style="flex:1"></span><input type="search" id="tenantFilter" placeholder="상호·번호 검색"></div>
+      <div class="scroll"><table id="tenantTable"><thead><tr><th>상호</th><th>사업자등록번호</th><th>대표자</th><th>월 청구(공급가액)</th><th>계약 기간</th><th>상태</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ③ 내 사업자 -->
+  <section id="tab-supplier">
+    <div class="card">
+      <h2>공급자(우리 사업장) 정보</h2>
+      <div class="grid" id="supForm">
+        <label>사업자등록번호<input data-k="regNo" placeholder="000-00-00000"></label>
+        <label>종사업장번호(선택)<input data-k="branchNo"></label>
+        <label>상호<input data-k="name"></label>
+        <label>대표자 성명<input data-k="ceo"></label>
+        <label class="wide">사업장 주소<input data-k="address"></label>
+        <label>업태<input data-k="bizType" placeholder="예: 서비스업"></label>
+        <label>종목<input data-k="bizItem" placeholder="예: 공유오피스 임대"></label>
+        <label>이메일<input data-k="email" type="email"></label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="b pri" id="btnSaveSup">저장</button><span class="hint">내 사업자등록증 글자를 위 '입주사' 탭 붙여넣기 칸에 넣고 읽은 뒤 값만 옮겨도 됩니다.</span></div>
+      <div id="supMsg" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- ④ 백업 -->
+  <section id="tab-backup">
+    <div class="card">
+      <h2>백업 · 복원</h2>
+      <p class="hint">모든 정보는 <b>이 컴퓨터의 이 브라우저 안에만</b> 저장됩니다(서버로 전송되지 않음). 브라우저 데이터를 지우거나 다른 PC에서 쓰려면 백업 파일이 필요합니다.</p>
+      <div class="row">
+        <button class="b pri" id="btnBackup">백업 파일 받기 (.json)</button>
+        <label>복원<input type="file" id="fileRestore" accept=".json,application/json"></label>
+      </div>
+      <p class="hint" id="backupInfo"></p>
+      <p class="hint">⚠ 백업 파일에는 입주사 사업자정보가 들어 있으니 GitHub 등에 올리지 마세요.</p>
+    </div>
+    <div class="card"><h2>전체 삭제</h2><button class="b danger" id="btnWipe">이 브라우저의 모든 데이터 삭제</button></div>
+  </section>
+</main>
+
+<!-- 입주사 편집 -->
+<dialog id="dlgTenant">
+  <div class="hd" id="dlgTenantTitle">입주사</div>
+  <div class="bd">
+    <div id="tnMsg"></div>
+    <div class="grid" id="tnForm">
+      <label>사업자등록번호<input data-k="regNo" placeholder="000-00-00000"></label>
+      <label>종사업장번호(선택)<input data-k="branchNo"></label>
+      <label>상호<input data-k="name"></label>
+      <label>대표자 성명<input data-k="ceo"></label>
+      <label class="wide">사업장 주소<input data-k="address"></label>
+      <label>업태<input data-k="bizType"></label>
+      <label>종목<input data-k="bizItem"></label>
+      <label>이메일 1 (계산서 수신)<input data-k="email1" type="email"></label>
+      <label>이메일 2 (선택)<input data-k="email2" type="email"></label>
+      <label>계약 시작월(선택)<input data-k="startMonth" type="month"></label>
+      <label>계약 종료월(선택)<input data-k="endMonth" type="month"></label>
+      <label class="wide">비고(계산서 비고란, 선택) — {월} {년} 사용 가능<input data-k="remark" placeholder="예: {년}년 {월}월분"></label>
+      <label class="wide">메모(내부용)<input data-k="memo"></label>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-k="active"> 입주 중 (해제하면 청구 목록에서 제외)</label>
+    </div>
+    <h2 style="margin:14px 0 6px;font-size:14px">매달 청구 항목 <span class="hint">(최대 4개 · 품목명에 {월} 사용 가능)</span></h2>
+    <div id="tnLines"></div>
+    <button class="b sm" id="tnAddLine" type="button">+ 항목 추가</button>
+  </div>
+  <div class="ft"><button class="b danger" id="tnDelete" type="button" style="margin-right:auto">삭제</button><button class="b" id="tnCancel" type="button">취소</button><button class="b pri" id="tnSave" type="button">저장</button></div>
+</dialog>
+
+<!-- 이번 달만 수정 -->
+<dialog id="dlgOverride">
+  <div class="hd" id="ovTitle">이번 달 금액 수정</div>
+  <div class="bd"><p class="hint">이번 달 계산서에만 적용됩니다(예: 회의실 이용료 추가, 중도 퇴실 일할 계산). 기본 청구 항목은 바뀌지 않습니다.</p><div id="ovLines"></div><button class="b sm" id="ovAdd" type="button">+ 항목 추가</button></div>
+  <div class="ft"><button class="b" id="ovReset" type="button" style="margin-right:auto">기본값으로 되돌리기</button><button class="b" id="ovCancel" type="button">취소</button><button class="b pri" id="ovSave" type="button">적용</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ========================================================================
+ *  공유오피스 세금계산서 도우미  — 외부 서버·라이브러리 없이 이 파일만으로 동작
+ * ====================================================================== */
+
+/* ---------- 홈택스 일괄발급 엑셀 컬럼 정의 --------------------------------
+ * ⚠ 이 목록은 홈택스 '일괄작성 양식'을 기준으로 한 잠정 구성입니다.
+ *   홈택스에서 내려받은 공식 양식과 순서·이름이 다르면 이 부분만 고치면 됩니다.
+ *   [헤더, 값 만드는 함수, 숫자열 여부]
+ * ------------------------------------------------------------------------ */
+const HOMETAX_COLUMNS = (() => {
+  const c = [
+    ['전자(세금)계산서 종류(01:일반, 02:영세율)', v => '01'],
+    ['작성일자',               v => v.date.replace(/-/g, '')],            // YYYYMMDD
+    ['공급자 등록번호',         v => v.sup.regNo],
+    ['공급자 종사업장번호',     v => v.sup.branchNo],
+    ['공급자 상호',            v => v.sup.name],
+    ['공급자 성명',            v => v.sup.ceo],
+    ['공급자 사업장주소',       v => v.sup.address],
+    ['공급자 업태',            v => v.sup.bizType],
+    ['공급자 종목',            v => v.sup.bizItem],
+    ['공급자 이메일',          v => v.sup.email],
+    ['공급받는자 등록번호',     v => v.ten.regNo],
+    ['공급받는자 종사업장번호', v => v.ten.branchNo],
+    ['공급받는자 상호',         v => v.ten.name],
+    ['공급받는자 성명',         v => v.ten.ceo],
+    ['공급받는자 사업장주소',   v => v.ten.address],
+    ['공급받는자 업태',         v => v.ten.bizType],
+    ['공급받는자 종목',         v => v.ten.bizItem],
+    ['공급받는자 이메일1',      v => v.ten.email1],
+    ['공급받는자 이메일2',      v => v.ten.email2],
+    ['공급가액 합계',          v => v.supplySum, true],
+    ['세액 합계',              v => v.taxSum, true],
+    ['비고',                  v => v.remark],
+  ];
+  for (let k = 1; k <= 4; k++) {
+    const i = k - 1;
+    c.push(['일자' + k,    v => v.items[i] ? v.items[i].day : '']);        // DD
+    c.push(['품목' + k,    v => v.items[i] ? v.items[i].name : '']);
+    c.push(['규격' + k,    v => v.items[i] ? v.items[i].spec : '']);
+    c.push(['수량' + k,    v => v.items[i] ? v.items[i].qty : '', true]);
+    c.push(['단가' + k,    v => v.items[i] ? v.items[i].unit : '', true]);
+    c.push(['공급가액' + k, v => v.items[i] ? v.items[i].supply : '', true]);
+    c.push(['세액' + k,    v => v.items[i] ? v.items[i].tax : '', true]);
+    c.push(['품목비고' + k, v => '']);
+  }
+  c.push(['현금', v => '', true], ['수표', v => '', true], ['어음', v => '', true], ['외상미수금', v => '', true]);
+  c.push(['영수(01)/청구(02)', v => v.kind]);
+  return c;
+})();
+const MAX_ITEMS = 4;
+
+/* ---------- 유틸 ---------- */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const digits = s => String(s ?? '').replace(/\D/g, '');
+const fmtReg = s => { const d = digits(s); return d.length === 10 ? `${d.slice(0,3)}-${d.slice(3,5)}-${d.slice(5)}` : String(s || ''); };
+const won = n => Number(n || 0).toLocaleString('ko-KR');
+const pad = n => String(n).padStart(2, '0');
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const lastDay = m => { const [y, mo] = m.split('-').map(Number); return `${m}-${pad(new Date(y, mo, 0).getDate())}`; };
+const fillTok = (s, month) => String(s || '').replace(/\{년\}/g, month.slice(0,4)).replace(/\{월\}/g, String(+month.slice(5,7)));
+
+/** 사업자등록번호 체크섬 검증 (국세청 공식 알고리즘) */
+function validRegNo(s) {
+  const d = digits(s);
+  if (d.length !== 10) return false;
+  const w = [1,3,7,1,3,7,1,3,5];
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += +d[i] * w[i];
+  sum += Math.floor(+d[8] * 5 / 10);
+  return (10 - sum % 10) % 10 === +d[9];
+}
+const validEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600); }
+
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ---------- 저장소 (브라우저 localStorage) ---------- */
+const KEY = 'sharedOfficeTaxInvoice.v1';
+const emptySup = () => ({ regNo:'', branchNo:'', name:'', ceo:'', address:'', bizType:'', bizItem:'', email:'' });
+const emptyDb = () => ({ supplier: emptySup(), tenants: [], overrides: {}, issued: {}, lastBackup: null });
+let memOnly = false;
+function loadDb() {
+  try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); return Object.assign(emptyDb(), d, { supplier: Object.assign(emptySup(), d.supplier) }); } }
+  catch (e) { memOnly = true; }
+  return emptyDb();
+}
+function saveDb() {
+  if (memOnly) return;
+  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch (e) { memOnly = true; showStorageWarn(); }
+}
+let db = loadDb();
+function showStorageWarn() {
+  $('#storageWarn').innerHTML = memOnly
+    ? '<div class="banner warn">이 브라우저에서는 데이터를 저장할 수 없습니다(저장소 차단). 작업이 끝나면 <b>④ 백업·복원</b>에서 백업 파일을 꼭 받아 두세요. 창을 닫으면 입력한 내용이 사라집니다.</div>' : '';
+}
+
+/* ---------- 입주사 모델 ---------- */
+const emptyTenant = () => ({ id: uid(), regNo:'', branchNo:'', name:'', ceo:'', address:'', bizType:'', bizItem:'', email1:'', email2:'',
+  startMonth:'', endMonth:'', remark:'', memo:'', active:true, lines:[{ name:'{월}월 임대료', spec:'', amount:'', vatIncluded:false }] });
+function normalizeTenant(o) {
+  const t = Object.assign(emptyTenant(), o || {});
+  t.regNo = digits(t.regNo); t.branchNo = digits(t.branchNo);
+  t.email1 = t.email1 || o?.email || '';
+  t.lines = (Array.isArray(t.lines) ? t.lines : []).map(l => ({ name: l.name || '', spec: l.spec || '', amount: l.amount === '' ? '' : Number(l.amount) || 0, vatIncluded: !!l.vatIncluded }));
+  t.active = t.active !== false;
+  return t;
+}
+const inContract = (t, m) => (!t.startMonth || t.startMonth <= m) && (!t.endMonth || t.endMonth >= m);
+const tenantLines = (t, m) => (db.overrides[m] && db.overrides[m][t.id]) || t.lines;
+
+/* ---------- 금액 계산 · 점검 ---------- */
+function calcLine(l) {
+  const amt = Math.round(Number(l.amount) || 0);
+  if (l.vatIncluded) { const supply = Math.round(amt / 1.1); return { supply, tax: amt - supply }; }
+  return { supply: amt, tax: Math.floor(amt * 0.1) };             // 세액: 원 미만 절사
+}
+
+function buildInvoice(t, month, date, kind) {
+  const day = date.slice(8, 10);
+  const items = tenantLines(t, month).filter(l => Number(l.amount) > 0).map(l => {
+    const { supply, tax } = calcLine(l);
+    return { day, name: fillTok(l.name, month), spec: l.spec || '', qty: 1, unit: supply, supply, tax };
+  });
+  const supplySum = items.reduce((a, i) => a + i.supply, 0);
+  const taxSum = items.reduce((a, i) => a + i.tax, 0);
+  const sup = Object.assign({}, db.supplier, { regNo: digits(db.supplier.regNo), branchNo: digits(db.supplier.branchNo) });
+  const inv = { tenant: t, ten: t, sup, date, kind, items, supplySum, taxSum, total: supplySum + taxSum, remark: fillTok(t.remark, month), problems: [] };
+  const P = (level, msg) => inv.problems.push({ level, msg });
+
+  if (!validRegNo(t.regNo)) P('err', '사업자번호 오류');
+  if (!t.name) P('err', '상호 없음');
+  if (!t.ceo) P('err', '대표자 없음');
+  if (!t.address) P('warn', '주소 없음');
+  if (!t.email1) P('warn', '이메일 없음');
+  else if (!validEmail(t.email1)) P('err', '이메일 형식 오류');
+  if (t.email2 && !validEmail(t.email2)) P('err', '이메일2 형식 오류');
+  if (!items.length) P('err', '청구 금액 없음');
+  if (tenantLines(t, month).filter(l => Number(l.amount) > 0).length > MAX_ITEMS) P('err', `항목 ${MAX_ITEMS}개 초과`);
+  if (t.regNo && t.regNo === sup.regNo && (t.branchNo || '') === (sup.branchNo || '')) P('err', '내 사업자와 동일');
+  return inv;
+}
+
+function supplierProblems() {
+  const s = db.supplier, out = [];
+  if (!validRegNo(s.regNo)) out.push('사업자등록번호가 비었거나 올바르지 않습니다');
+  if (!s.name) out.push('상호가 없습니다');
+  if (!s.ceo) out.push('대표자 성명이 없습니다');
+  if (!s.address) out.push('사업장 주소가 없습니다');
+  return out;
+}
+
+function dateProblems(date, month) {
+  const out = [];
+  if (!date) out.push({ level: 'err', msg: '작성일자를 선택하세요' });
+  else {
+    if (date.slice(0, 7) !== month) out.push({ level: 'warn', msg: '작성일자가 발행 월과 다릅니다' });
+    if (date > todayStr()) out.push({ level: 'err', msg: '작성일자가 오늘 이후입니다 (홈택스에서 발급되지 않습니다)' });
+    const [y, m] = date.split('-').map(Number);
+    if (new Date() > new Date(y, m, 10, 23, 59, 59)) out.push({ level: 'warn', msg: `작성일자 월의 다음 달 10일(${y}.${pad(m % 12 + 1)}.10)이 지났습니다. 지연발급 가산세 대상일 수 있으니 세무사와 확인하세요` });
+  }
+  return out;
+}
+
+/* ---------- 사업자등록증 텍스트 해석 ---------- */
+function parseBizCert(text) {
+  const t = String(text || '').replace(/\r/g, '').replace(/ /g, ' ');
+  const out = { regNo:'', name:'', ceo:'', address:'', bizType:'', bizItem:'', email1:'' };
+  const found = [];
+
+  // 1) 사업자등록번호: 형식이 맞는 후보 중 체크섬이 맞는 것을 우선
+  const cands = [...t.matchAll(/(?<!\d)(\d{3})\s*[-–—]\s*(\d{2})\s*[-–—]\s*(\d{5})(?!\d)/g)].map(m => m[1] + m[2] + m[3]);
+  const lab = t.match(/등\s*록\s*번\s*호\s*[:：]?\s*(\d{10})(?!\d)/);
+  if (lab) cands.unshift(lab[1]);
+  out.regNo = cands.find(validRegNo) || cands[0] || '';
+  if (out.regNo) found.push('regNo');
+
+  // 2) 라벨 기준으로 값 자르기
+  const sp = w => w.split('').join('\\s*');
+  const defs = [
+    ['corpNo',  sp('법인등록번호')],
+    ['regNo',   '(?:' + sp('사업자') + '\\s*)?' + sp('등록번호')],
+    ['name',    '(?:' + sp('상호') + '|' + sp('법인명') + '|' + sp('단체명') + ')(?:\\s*\\([^)\\n]{0,14}\\))?'],
+    ['ceo',     '(?:' + sp('성명') + '|' + sp('대표자') + '(?:\\s*' + sp('명') + ')?)'],
+    ['openDate',sp('개업연월일')],
+    ['birth',   sp('생년월일')],
+    ['addrBiz', sp('사업장') + '\\s*' + sp('소재지')],
+    ['addrHq',  sp('본점') + '\\s*' + sp('소재지')],
+    ['kind',    sp('사업의종류')],
+    ['bizType', sp('업태')],
+    ['bizItem', sp('종목')],
+    ['email',   '(?:' + sp('전자우편') + '|' + sp('이메일') + '|e-?mail)(?:\\s*' + sp('주소') + ')?'],
+    ['misc',    '(?:' + sp('발급사유') + '|' + sp('교부사유') + '|' + sp('공동사업자') + '|' + sp('사업자단위과세') + '|' + sp('국세청') + '|' + sp('세무서') + '|' + sp('전자세금계산서') + ')'],
+  ];
+  const re = new RegExp(defs.map(d => '(' + d[1] + ')').join('|'), 'gi');
+  const marks = []; let m;
+  while ((m = re.exec(t))) {
+    const gi = m.findIndex((x, i) => i > 0 && x !== undefined) - 1;
+    marks.push({ key: defs[gi][0], start: m.index, end: m.index + m[0].length });
+  }
+  const val = {};
+  marks.forEach((mk, i) => {
+    if (val[mk.key] !== undefined && val[mk.key] !== '') return;
+    const raw = t.slice(mk.end, i + 1 < marks.length ? marks[i + 1].start : t.length).replace(/^[\s:：]+/, '');
+    const junk = l => /^\d{4}\s*년/.test(l) || /사업자\s*\)?$/.test(l) || /세무서/.test(l) || /^[\s()*·.\-_]*$/.test(l);
+    const lines = raw.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(l => l && !junk(l));
+    val[mk.key] = (mk.key === 'addrBiz' || mk.key === 'addrHq') ? lines.slice(0, 2).join(' ') : (lines[0] || '');
+  });
+  const put = (k, v) => { if (v) { out[k] = v; found.push(k); } };
+  put('name', val.name); put('ceo', val.ceo);
+  put('address', val.addrBiz || val.addrHq);
+  put('bizType', val.bizType); put('bizItem', val.bizItem);
+  const em = t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/); if (em) put('email1', em[0]);
+  return { fields: out, found };
+}
+
+/* ---------- 엑셀(.xlsx) 직접 생성: 라이브러리 없이 ZIP + XML ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const d = new Date(), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xe = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function colName(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function makeXlsx(headers, rows, numeric) {
+  const cell = (r, c, v, style) => {
+    if (v === '' || v == null) return '';
+    const ref = colName(c) + r;
+    return numeric[c] && style === ''
+      ? `<c r="${ref}"><v>${Number(v)}</v></c>`
+      : `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+  };
+  let sheetRows = `<row r="1">${headers.map((h, c) => cell(1, c, h, ' s="1"')).join('')}</row>`;
+  rows.forEach((row, i) => { sheetRows += `<row r="${i + 2}">${row.map((v, c) => cell(i + 2, c, v, '')).join('')}</row>`; });
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  return zipStore([
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'xl/styles.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}"><fonts count="2"><font><sz val="11"/><name val="Malgun Gothic"/></font><font><b/><sz val="11"/><name val="Malgun Gothic"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    { name: 'xl/worksheets/sheet1.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${ns}"><sheetData>${sheetRows}</sheetData></worksheet>` },
+  ]);
+}
+
+/* ---------- 화면: 탭 ---------- */
+$$('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(name) {
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  $$('main > section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + name));
+  if (name === 'bill') renderBill();
+  if (name === 'tenants') renderTenants();
+  if (name === 'supplier') fillSupplier();
+  if (name === 'backup') renderBackup();
+}
+
+/* ---------- 화면: 청구 항목 편집기 (입주사 / 이번 달 수정 공용) ---------- */
+function drawLines(host, lines) {
+  host.innerHTML = '';
+  lines.forEach(l => addLineRow(host, l));
+}
+function addLineRow(host, l = { name: '', spec: '', amount: '', vatIncluded: false }) {
+  if ($$('.lrow', host).length >= MAX_ITEMS) { toast(`항목은 최대 ${MAX_ITEMS}개입니다`); return; }
+  const row = document.createElement('div'); row.className = 'lrow';
+  row.innerHTML = `<input class="ln-name" placeholder="품목 (예: {월}월 임대료)" value="${esc(l.name)}"><input class="ln-spec" placeholder="규격(선택)" value="${esc(l.spec)}"><input class="ln-amt" type="number" min="0" step="1" placeholder="금액(원)" value="${l.amount === '' ? '' : esc(l.amount)}"><label class="chk"><input class="ln-vat" type="checkbox" ${l.vatIncluded ? 'checked' : ''}>부가세 포함 금액</label><button type="button" class="b sm">삭제</button>`;
+  $('button', row).onclick = () => row.remove();
+  host.appendChild(row);
+}
+function readLines(host) {
+  return $$('.lrow', host).map(r => ({ name: $('.ln-name', r).value.trim(), spec: $('.ln-spec', r).value.trim(), amount: $('.ln-amt', r).value === '' ? '' : Number($('.ln-amt', r).value), vatIncluded: $('.ln-vat', r).checked }))
+    .filter(l => l.name || l.amount !== '');
+}
+
+/* ---------- 화면: ① 이번 달 발행 ---------- */
+let sel = new Set(), seen = new Set(), selMonth = '';
+function defaultDate(month) {
+  const t = todayStr(), first = month + '-01', last = lastDay(month);
+  return t < first ? first : t > last ? last : t;
+}
+function initBill() {
+  const d = new Date();
+  $('#billMonth').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  $('#billDate').value = defaultDate($('#billMonth').value);
+  $('#billMonth').onchange = () => { $('#billDate').value = defaultDate($('#billMonth').value); renderBill(); };
+  $('#billDate').onchange = renderBill;
+  $('#billKind').onchange = renderBill;
+  $$('[data-d]').forEach(b => b.onclick = () => {
+    const m = $('#billMonth').value;
+    $('#billDate').value = b.dataset.d === 'first' ? m + '-01' : b.dataset.d === 'last' ? lastDay(m) : todayStr();
+    renderBill();
+  });
+  $('#chkAll').onchange = e => { $$('#billTable tbody input[data-id]').forEach(c => { c.checked = e.target.checked; e.target.checked ? sel.add(c.dataset.id) : sel.delete(c.dataset.id); }); renderBill(true); };
+  $('#btnXlsx').onclick = () => exportInvoices('xlsx');
+  $('#btnCsv').onclick = () => exportInvoices('csv');
+  $('#btnMarkIssued').onclick = () => markIssued(true);
+  $('#btnUnmark').onclick = () => markIssued(false);
+}
+function monthTenants(month) { return db.tenants.filter(t => t.active !== false && inContract(t, month)); }
+
+function renderBill(keepSel) {
+  const month = $('#billMonth').value, date = $('#billDate').value, kind = $('#billKind').value;
+  if (!month) return;
+  const list = monthTenants(month);
+  // 월이 바뀌면 선택을 새로 시작하고, 처음 보는 입주사(새로 등록한 곳 포함)는 기본 선택(이미 발행 기록된 곳 제외)
+  if (selMonth !== month) { sel = new Set(); seen = new Set(); selMonth = month; }
+  list.forEach(t => {
+    if (seen.has(t.id)) return;
+    seen.add(t.id);
+    if (!(db.issued[month] && db.issued[month][t.id])) sel.add(t.id);
+  });
+  // 상단 안내
+  const bn = [];
+  const sp = supplierProblems();
+  if (sp.length) bn.push(`<div class="banner err"><b>③ 내 사업자 정보</b>를 먼저 채워 주세요: ${esc(sp.join(' · '))}</div>`);
+  dateProblems(date, month).forEach(p => bn.push(`<div class="banner ${p.level === 'err' ? 'err' : 'warn'}">${esc(p.msg)}</div>`));
+  if (!db.tenants.length) bn.push('<div class="banner info">아직 등록된 입주사가 없습니다. <b>② 입주사</b> 탭에서 사업자등록증 내용을 붙여넣어 등록하세요.</div>');
+  const hidden = db.tenants.length - list.length;
+  if (hidden > 0) bn.push(`<div class="banner info">계약 기간 밖이거나 퇴실 처리된 ${hidden}곳은 목록에서 제외했습니다.</div>`);
+  $('#billBanners').innerHTML = bn.join('');
+
+  const tb = $('#billTable tbody'); tb.innerHTML = '';
+  let sSup = 0, sTax = 0, sTot = 0, n = 0;
+  list.forEach(t => {
+    const inv = buildInvoice(t, month, date, kind);
+    const issued = db.issued[month] && db.issued[month][t.id];
+    const checked = sel.has(t.id);
+    const hasErr = inv.problems.some(p => p.level === 'err');
+    if (checked) { sSup += inv.supplySum; sTax += inv.taxSum; sTot += inv.total; n++; }
+    const tr = document.createElement('tr'); if (hasErr) tr.className = 'err';
+    const lineTxt = tenantLines(t, month).filter(l => Number(l.amount) > 0).map(l => `${esc(fillTok(l.name, month))} ${won(l.amount)}${l.vatIncluded ? '(VAT포함)' : ''}`).join('<br>') || '<span class="sub">—</span>';
+    const tags = inv.problems.map(p => `<span class="tag ${p.level}">${esc(p.msg)}</span>`).join('') + (issued ? `<span class="tag ok">발행완료 ${esc(issued.date.slice(5))}</span>` : '') + ((db.overrides[month] || {})[t.id] ? '<span class="tag warn">이번 달만 수정됨</span>' : '');
+    tr.innerHTML = `<td><input type="checkbox" data-id="${t.id}" ${checked ? 'checked' : ''}></td>
+      <td><b>${esc(t.name || '(상호 없음)')}</b><div class="sub">${esc(fmtReg(t.regNo))} · ${esc(t.ceo)}</div></td>
+      <td>${lineTxt}<div style="margin-top:3px"><button class="b sm" data-ov="${t.id}">이번 달 수정</button> <button class="b sm" data-dt="${t.id}">상세</button></div></td>
+      <td class="num">${won(inv.supplySum)}</td><td class="num">${won(inv.taxSum)}</td><td class="num"><b>${won(inv.total)}</b></td>
+      <td>${tags || '<span class="tag ok">이상 없음</span>'}</td>`;
+    tb.appendChild(tr);
+    const d = document.createElement('tr'); d.className = 'detail'; d.style.display = 'none'; d.dataset.detail = t.id;
+    d.innerHTML = `<td></td><td colspan="6"><dl>
+      <dt>작성일자</dt><dd>${esc(date)}</dd><dt>공급받는자</dt><dd>${esc(t.name)} / ${esc(fmtReg(t.regNo))} / ${esc(t.ceo)}</dd>
+      <dt>주소</dt><dd>${esc(t.address)}</dd><dt>업태 / 종목</dt><dd>${esc(t.bizType)} / ${esc(t.bizItem)}</dd>
+      <dt>이메일</dt><dd>${esc([t.email1, t.email2].filter(Boolean).join(', '))}</dd><dt>비고</dt><dd>${esc(inv.remark)}</dd>
+      ${inv.items.map((i, k) => `<dt>품목 ${k + 1}</dt><dd>${esc(i.name)} · 공급가액 ${won(i.supply)} · 세액 ${won(i.tax)}</dd>`).join('')}
+      </dl></td>`;
+    tb.appendChild(d);
+  });
+  if (!list.length) tb.innerHTML = '<tr><td colspan="7" class="sub" style="padding:22px;text-align:center">이 달에 청구할 입주사가 없습니다.</td></tr>';
+  else {
+    const f = document.createElement('tr'); f.className = 'total';
+    f.innerHTML = `<td></td><td colspan="2">선택 ${n}곳 합계</td><td class="num">${won(sSup)}</td><td class="num">${won(sTax)}</td><td class="num">${won(sTot)}</td><td></td>`;
+    tb.appendChild(f);
+  }
+  $$('#billTable input[data-id]').forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.id) : sel.delete(c.dataset.id); renderBill(true); });
+  $$('[data-ov]').forEach(b => b.onclick = () => openOverride(b.dataset.ov));
+  $$('[data-dt]').forEach(b => b.onclick = () => { const r = $(`tr[data-detail="${b.dataset.dt}"]`); r.style.display = r.style.display === 'none' ? '' : 'none'; });
+}
+
+function collectExport() {
+  const month = $('#billMonth').value, date = $('#billDate').value, kind = $('#billKind').value;
+  const out = { month, invs: [], errors: [] };
+  const sp = supplierProblems(); if (sp.length) out.errors.push('③ 내 사업자 정보: ' + sp.join(', '));
+  dateProblems(date, month).filter(p => p.level === 'err').forEach(p => out.errors.push(p.msg));
+  monthTenants(month).filter(t => sel.has(t.id)).forEach(t => {
+    const inv = buildInvoice(t, month, date, kind);
+    const errs = inv.problems.filter(p => p.level === 'err');
+    if (errs.length) out.errors.push(`${t.name || '(상호 없음)'}: ${errs.map(e => e.msg).join(', ')}`);
+    out.invs.push(inv);
+  });
+  return out;
+}
+function exportInvoices(type) {
+  const { month, invs, errors } = collectExport();
+  if (!invs.length) { toast('선택된 입주사가 없습니다'); return; }
+  if (errors.length) {
+    $('#billBanners').insertAdjacentHTML('afterbegin', `<div class="banner err"><b>파일을 만들기 전에 아래를 고쳐 주세요</b><br>${errors.map(esc).join('<br>')}</div>`);
+    window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+  }
+  const headers = HOMETAX_COLUMNS.map(c => c[0]), numeric = HOMETAX_COLUMNS.map(c => !!c[2]);
+  const rows = invs.map(v => HOMETAX_COLUMNS.map(c => c[1](v)));
+  if (type === 'xlsx') download(`세금계산서_일괄발급_${month}.xlsx`, makeXlsx(headers, rows, numeric));
+  else {
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    download(`세금계산서_일괄발급_${month}.csv`, new Blob(['﻿' + [headers, ...rows].map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  }
+  toast(`${invs.length}건 파일을 만들었습니다. 홈택스에서 업로드 후 인증서로 발급하세요`);
+}
+function markIssued(on) {
+  const month = $('#billMonth').value, date = $('#billDate').value;
+  const ids = monthTenants(month).filter(t => sel.has(t.id));
+  if (!ids.length) { toast('선택된 입주사가 없습니다'); return; }
+  db.issued[month] = db.issued[month] || {};
+  ids.forEach(t => {
+    if (on) { const inv = buildInvoice(t, month, date, $('#billKind').value); db.issued[month][t.id] = { date, total: inv.total }; }
+    else delete db.issued[month][t.id];
+  });
+  saveDb(); renderBill(true); toast(on ? `${ids.length}곳을 발행 완료로 기록했습니다` : '기록을 해제했습니다');
+}
+
+/* 이번 달만 수정 */
+let ovTenant = null;
+function openOverride(id) {
+  const month = $('#billMonth').value; ovTenant = db.tenants.find(t => t.id === id);
+  $('#ovTitle').textContent = `${ovTenant.name} — ${month} 금액 수정`;
+  drawLines($('#ovLines'), tenantLines(ovTenant, month));
+  $('#dlgOverride').showModal();
+}
+$('#ovAdd').onclick = () => addLineRow($('#ovLines'));
+$('#ovCancel').onclick = () => $('#dlgOverride').close();
+$('#ovSave').onclick = () => {
+  const month = $('#billMonth').value; db.overrides[month] = db.overrides[month] || {};
+  db.overrides[month][ovTenant.id] = readLines($('#ovLines')); saveDb(); $('#dlgOverride').close(); renderBill(true);
+};
+$('#ovReset').onclick = () => { const month = $('#billMonth').value; if (db.overrides[month]) delete db.overrides[month][ovTenant.id]; saveDb(); $('#dlgOverride').close(); renderBill(true); };
+
+/* ---------- 화면: ② 입주사 ---------- */
+function renderTenants() {
+  const q = $('#tenantFilter').value.trim().toLowerCase();
+  const tb = $('#tenantTable tbody'); tb.innerHTML = '';
+  const rows = db.tenants.filter(t => !q || [t.name, t.regNo, fmtReg(t.regNo), t.ceo].join(' ').toLowerCase().includes(q));
+  $('#tenantCount').textContent = `(${db.tenants.length}곳)`;
+  rows.forEach(t => {
+    const sum = t.lines.reduce((a, l) => a + calcLine(l).supply, 0);
+    const bad = !validRegNo(t.regNo);
+    const tr = document.createElement('tr'); if (t.active === false) tr.className = 'off';
+    tr.innerHTML = `<td><b>${esc(t.name)}</b></td><td>${esc(fmtReg(t.regNo))} ${bad ? '<span class="tag err">번호 오류</span>' : ''}</td><td>${esc(t.ceo)}</td><td class="num">${won(sum)}</td>
+      <td>${esc(t.startMonth || '')} ~ ${esc(t.endMonth || '')}</td><td>${t.active === false ? '퇴실' : '입주 중'}</td><td><button class="b sm" data-edit="${t.id}">수정</button></td>`;
+    tb.appendChild(tr);
+  });
+  if (!rows.length) tb.innerHTML = '<tr><td colspan="7" class="sub" style="padding:18px;text-align:center">등록된 입주사가 없습니다.</td></tr>';
+  $$('[data-edit]').forEach(b => b.onclick = () => openTenant(db.tenants.find(t => t.id === b.dataset.edit)));
+}
+$('#tenantFilter').oninput = renderTenants;
+$('#btnNewTenant').onclick = () => openTenant(emptyTenant(), true);
+
+let editing = null, editingIsNew = false;
+function openTenant(t, isNew, note) {
+  editing = t; editingIsNew = !!isNew || !db.tenants.some(x => x.id === t.id);
+  $('#dlgTenantTitle').textContent = editingIsNew ? '입주사 등록' : '입주사 수정';
+  $$('#tnForm [data-k]').forEach(el => { const v = t[el.dataset.k]; if (el.type === 'checkbox') el.checked = t.active !== false; else el.value = el.dataset.k === 'regNo' ? fmtReg(v) : (v ?? ''); });
+  drawLines($('#tnLines'), t.lines);
+  $('#tnMsg').innerHTML = note || '';
+  $('#tnDelete').style.display = editingIsNew ? 'none' : '';
+  checkRegLive();
+  $('#dlgTenant').showModal();
+}
+function checkRegLive() {
+  const v = $('#tnForm [data-k=regNo]').value, host = $('#tnMsg');
+  host.querySelectorAll('.live').forEach(e => e.remove());
+  if (!digits(v)) return;
+  const d = document.createElement('div'); d.className = 'live banner ' + (validRegNo(v) ? 'ok' : 'err');
+  d.textContent = validRegNo(v) ? '사업자등록번호 형식이 올바릅니다 (실제 휴·폐업 여부는 홈택스에서 확인)' : '사업자등록번호가 올바르지 않습니다 — 자리수나 숫자를 다시 확인하세요';
+  host.appendChild(d);
+}
+$('#tnForm [data-k=regNo]').oninput = checkRegLive;
+$('#tnAddLine').onclick = () => addLineRow($('#tnLines'));
+$('#tnCancel').onclick = () => $('#dlgTenant').close();
+$('#tnSave').onclick = () => {
+  const t = normalizeTenant(editing);
+  $$('#tnForm [data-k]').forEach(el => { t[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value.trim(); });
+  t.regNo = digits(t.regNo); t.branchNo = digits(t.branchNo);
+  t.lines = readLines($('#tnLines'));
+  if (!t.name) { toast('상호를 입력하세요'); return; }
+  const dup = db.tenants.find(x => x.id !== t.id && x.regNo && x.regNo === t.regNo && (x.branchNo || '') === (t.branchNo || ''));
+  if (dup && !confirm(`같은 사업자번호의 '${dup.name}'이(가) 이미 있습니다. 그래도 따로 등록할까요?`)) return;
+  const i = db.tenants.findIndex(x => x.id === t.id);
+  if (i >= 0) db.tenants[i] = t; else db.tenants.push(t);
+  saveDb(); $('#dlgTenant').close(); renderTenants(); toast('저장했습니다');
+};
+$('#tnDelete').onclick = () => {
+  if (!confirm(`'${editing.name}'을(를) 삭제할까요? (퇴실이면 삭제 대신 '입주 중'을 해제하세요)`)) return;
+  db.tenants = db.tenants.filter(x => x.id !== editing.id); saveDb(); $('#dlgTenant').close(); renderTenants();
+};
+
+/* 붙여넣기: JSON(여러 곳 한번에) 또는 사업자등록증 텍스트 */
+$('#btnParse').onclick = () => {
+  const text = $('#pasteBox').value.trim();
+  if (!text) { toast('내용을 붙여넣어 주세요'); return; }
+  if (/^[\[{]/.test(text)) {
+    try { importJson(JSON.parse(text)); $('#pasteBox').value = ''; } catch (e) { toast('JSON 형식이 올바르지 않습니다'); }
+    return;
+  }
+  const { fields, found } = parseBizCert(text);
+  if (!found.length) { toast('읽을 수 있는 항목을 찾지 못했습니다. 직접 입력해 주세요'); return; }
+  const t = Object.assign(emptyTenant(), fields);
+  const exist = db.tenants.find(x => x.regNo && x.regNo === digits(fields.regNo));
+  const missing = ['regNo', 'name', 'ceo', 'address', 'bizType', 'bizItem'].filter(k => !found.includes(k)).map(k => ({ regNo:'사업자번호', name:'상호', ceo:'대표자', address:'주소', bizType:'업태', bizItem:'종목' }[k]));
+  const note = `<div class="banner info">사업자등록증에서 읽은 값입니다. <b>눈으로 한 번 확인</b>하고 월 청구 금액을 넣은 뒤 저장하세요.${missing.length ? ` (못 읽은 항목: ${missing.join(', ')})` : ''}${exist ? `<br>⚠ 이미 등록된 '${esc(exist.name)}'과(와) 같은 번호입니다. 저장하면 별도 항목이 추가됩니다.` : ''}</div>`;
+  openTenant(t, true, note);
+};
+
+function importJson(data) {
+  let added = 0, updated = 0;
+  if (data && !Array.isArray(data) && data.supplier) { db.supplier = Object.assign(emptySup(), data.supplier, { regNo: digits(data.supplier.regNo) }); }
+  const arr = Array.isArray(data) ? data : (Array.isArray(data?.tenants) ? data.tenants : (data && !data.supplier ? [data] : []));
+  arr.forEach(o => {
+    const t = normalizeTenant(o);
+    const ex = db.tenants.find(x => x.regNo && x.regNo === t.regNo && (x.branchNo || '') === (t.branchNo || ''));
+    if (ex) { Object.keys(t).forEach(k => { if (k !== 'id' && k !== 'lines' && t[k] !== '' && t[k] != null) ex[k] = t[k]; }); if (o.lines) ex.lines = t.lines; updated++; }
+    else { if (!o.lines) t.lines = emptyTenant().lines; db.tenants.push(t); added++; }
+  });
+  saveDb(); renderTenants();
+  toast(`입주사 ${added}곳 추가, ${updated}곳 갱신. 월 청구 금액을 확인해 주세요`);
+}
+
+/* ---------- 화면: ③ 내 사업자 ---------- */
+function fillSupplier() {
+  $$('#supForm [data-k]').forEach(el => { el.value = el.dataset.k === 'regNo' ? fmtReg(db.supplier.regNo) : (db.supplier[el.dataset.k] || ''); });
+  const p = supplierProblems(); $('#supMsg').innerHTML = p.length ? `<div class="banner warn">${esc(p.join(' · '))}</div>` : '<div class="banner ok">공급자 정보가 갖춰져 있습니다.</div>';
+}
+$('#btnSaveSup').onclick = () => {
+  $$('#supForm [data-k]').forEach(el => { db.supplier[el.dataset.k] = el.value.trim(); });
+  db.supplier.regNo = digits(db.supplier.regNo); db.supplier.branchNo = digits(db.supplier.branchNo);
+  saveDb(); fillSupplier(); toast('저장했습니다');
+};
+
+/* ---------- 화면: ④ 백업 ---------- */
+function renderBackup() {
+  $('#backupInfo').textContent = db.lastBackup ? `마지막 백업: ${new Date(db.lastBackup).toLocaleString('ko-KR')}` : '아직 백업한 적이 없습니다.';
+}
+$('#btnBackup').onclick = () => {
+  db.lastBackup = Date.now(); saveDb();
+  download(`세금계산서도우미_백업_${todayStr()}.json`, new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+  renderBackup();
+};
+$('#fileRestore').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.tenants)) throw 0;
+    if (!confirm(`백업 파일로 복원합니다. 지금 저장된 내용(입주사 ${db.tenants.length}곳)은 덮어씌워집니다. 계속할까요?`)) return;
+    db = Object.assign(emptyDb(), d, { supplier: Object.assign(emptySup(), d.supplier) }); db.tenants = db.tenants.map(normalizeTenant);
+    saveDb(); renderBackup(); toast('복원했습니다');
+  } catch (err) { toast('올바른 백업 파일이 아닙니다'); }
+  e.target.value = '';
+};
+$('#btnWipe').onclick = () => {
+  if (!confirm('입주사·내 사업자 정보·발행 기록이 모두 삭제됩니다. 백업은 하셨나요? 정말 삭제할까요?')) return;
+  db = emptyDb(); saveDb(); selMonth = ''; showTab('bill'); toast('삭제했습니다');
+};
+
+/* ---------- 시작 ---------- */
+showStorageWarn();
+initBill();
+renderBill();
+if (db.tenants.length && (!db.lastBackup || Date.now() - db.lastBackup > 30 * 864e5)) {
+  $('#billBanners').insertAdjacentHTML('beforebegin', '<div class="banner info">최근 30일 안에 백업한 기록이 없습니다. <b>④ 백업·복원</b>에서 백업 파일을 받아 두세요.</div>');
+}
+</script>
+</body>
+</html>

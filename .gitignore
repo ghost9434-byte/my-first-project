@@ -1,0 +1,7 @@
+# 입주사 사업자정보·발행 자료는 저장소에 올리지 않습니다
+tax-invoice/*.xlsx
+tax-invoice/*.csv
+세금계산서도우미_백업_*.json
+세금계산서_일괄발급_*
+*.heapsnapshot
+node_modules/
