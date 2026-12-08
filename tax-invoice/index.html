@@ -784,8 +784,16 @@ $('#btnWipe').onclick = () => {
 };
 
 /* ---------- 시작 ---------- */
+// 미리 채워 둔 파일용: <script id="seedData" type="application/json"> 가 있고 저장된 데이터가 비어 있으면 자동 등록
+let seedBill = null;
+(function seed() {
+  const el = document.getElementById('seedData');
+  if (!el || db.tenants.length || db.supplier.regNo) return;
+  try { const s = JSON.parse(el.textContent); seedBill = s.bill || null; importJson(s); } catch (e) { /* 무시 */ }
+})();
 showStorageWarn();
 initBill();
+if (seedBill) { $('#billMonth').value = seedBill.month; $('#billDate').value = seedBill.date; }
 renderBill();
 if (db.tenants.length && (!db.lastBackup || Date.now() - db.lastBackup > 30 * 864e5)) {
   $('#billBanners').insertAdjacentHTML('beforebegin', '<div class="banner info">최근 30일 안에 백업한 기록이 없습니다. <b>④ 백업·복원</b>에서 백업 파일을 받아 두세요.</div>');
